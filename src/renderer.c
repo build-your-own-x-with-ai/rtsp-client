@@ -108,6 +108,40 @@ int renderer_handle_events(Renderer* renderer) {
             if (event.key.keysym.sym == SDLK_ESCAPE || event.key.keysym.sym == SDLK_q) {
                 return 1;
             }
+            if (event.key.keysym.sym == SDLK_F1) {
+                const char *help_text =
+                    "RTSP Client - 使用说明\n\n"
+                    "【功能】\n"
+                    "• 连接 RTSP 摄像头或服务器\n"
+                    "• 实时解码和显示视频流\n"
+                    "• 保存 RTSP 会话到 .bin 文件\n\n"
+                    "【使用方法】\n"
+                    "命令行：\n"
+                    "  ./rtsp_client [选项] <rtsp_url>\n\n"
+                    "选项：\n"
+                    "  --tcp          使用 TCP 传输（默认 UDP）\n"
+                    "  --verbose      显示详细日志\n"
+                    "  --save <file>  保存会话到文件\n\n"
+                    "示例：\n"
+                    "  ./rtsp_client rtsp://192.168.1.254/stream\n"
+                    "  ./rtsp_client --tcp rtsp://camera/live\n"
+                    "  ./rtsp_client --save capture.bin rtsp://...\n\n"
+                    "【快捷键】\n"
+                    "• F1: 显示此帮助\n"
+                    "• ESC / Q: 退出播放\n\n"
+                    "【输出文件】\n"
+                    "保存的 .bin 文件包含：\n"
+                    "• 完整的 RTSP 协议交互\n"
+                    "• 所有 RTP 媒体数据包\n"
+                    "• 精确的时间戳信息\n"
+                    "可用 rtsp_analyzer 工具分析";
+
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
+                                        "RTSP Client - Help",
+                                        help_text,
+                                        renderer->window);
+                return 0;
+            }
         }
     }
     return 0;
