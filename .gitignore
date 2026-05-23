@@ -1,0 +1,11 @@
+build/
+*.o
+*.a
+*.so
+*.dylib
+rtsp_client
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

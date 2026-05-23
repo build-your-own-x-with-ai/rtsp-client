@@ -1,0 +1,144 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <libavformat/avformat.h>
+#include "rtsp_client.h"
+#include "decoder.h"
+#include "renderer.h"
+#include "utils.h"
+
+static void print_usage(const char* program_name) {
+    printf("Usage: %s [OPTIONS] [RTSP_URL]\n", program_name);
+    printf("\nOptions:\n");
+    printf("  --tcp         Use TCP transport (default: UDP)\n");
+    printf("  --verbose     Enable verbose logging\n");
+    printf("  --help        Show this help message\n");
+    printf("\nDefault URL: rtsp://192.168.1.254/xxx.mov\n");
+    printf("\nControls:\n");
+    printf("  ESC or Q      Quit\n");
+}
+
+int main(int argc, char* argv[]) {
+    const char* rtsp_url = "rtsp://192.168.1.254/xxx.mov";
+    int use_tcp = 0;
+    int verbose = 0;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--tcp") == 0) {
+            use_tcp = 1;
+        } else if (strcmp(argv[i], "--verbose") == 0) {
+            verbose = 1;
+        } else if (strcmp(argv[i], "--help") == 0) {
+            print_usage(argv[0]);
+            return 0;
+        } else if (argv[i][0] != '-') {
+            rtsp_url = argv[i];
+        } else {
+            log_error("Unknown option: %s", argv[i]);
+            print_usage(argv[0]);
+            return 1;
+        }
+    }
+
+    log_info("RTSP Client starting...");
+    log_info("URL: %s", rtsp_url);
+    log_info("Transport: %s", use_tcp ? "TCP" : "UDP");
+
+    RTSPClient* client = rtsp_client_create(rtsp_url);
+    if (!client) {
+        log_error("Failed to create RTSP client");
+        return 1;
+    }
+
+    if (rtsp_client_connect(client) < 0) {
+        log_error("Failed to connect to RTSP stream");
+        rtsp_client_destroy(client);
+        return 1;
+    }
+
+    Decoder* decoder = decoder_create(client->video_stream->codecpar);
+    if (!decoder) {
+        log_error("Failed to create decoder");
+        rtsp_client_destroy(client);
+        return 1;
+    }
+
+    Renderer* renderer = renderer_create(
+        "RTSP Client",
+        client->video_stream->codecpar->width,
+        client->video_stream->codecpar->height
+    );
+    if (!renderer) {
+        log_error("Failed to create renderer");
+        decoder_destroy(decoder);
+        rtsp_client_destroy(client);
+        return 1;
+    }
+
+    log_info("Starting playback... Press ESC or Q to quit");
+
+    AVPacket* packet = av_packet_alloc();
+    if (!packet) {
+        log_error("Failed to allocate packet");
+        renderer_destroy(renderer);
+        decoder_destroy(decoder);
+        rtsp_client_destroy(client);
+        return 1;
+    }
+
+    int running = 1;
+    int frame_count = 0;
+
+    while (running) {
+        if (renderer_handle_events(renderer)) {
+            log_info("Quit requested by user");
+            running = 0;
+            break;
+        }
+
+        int ret = rtsp_client_read_packet(client, packet);
+        if (ret < 0) {
+            if (ret == AVERROR_EOF) {
+                log_info("End of stream");
+            } else {
+                log_av_error("Error reading packet", ret);
+            }
+            running = 0;
+            break;
+        }
+
+        AVFrame* frame = NULL;
+        ret = decoder_decode_packet(decoder, packet, &frame);
+
+        if (ret == 0 && frame) {
+            ret = renderer_display_frame(renderer, frame);
+            if (ret < 0) {
+                log_error("Failed to display frame");
+            } else {
+                frame_count++;
+                if (verbose && frame_count % 100 == 0) {
+                    log_debug("Frames displayed: %d", frame_count);
+                }
+            }
+            av_frame_unref(frame);
+        } else if (ret != AVERROR(EAGAIN)) {
+            if (ret < 0) {
+                log_av_error("Error decoding packet", ret);
+            }
+        }
+
+        av_packet_unref(packet);
+    }
+
+    log_info("Total frames displayed: %d", frame_count);
+    log_info("Cleaning up...");
+
+    av_packet_free(&packet);
+    renderer_destroy(renderer);
+    decoder_destroy(decoder);
+    rtsp_client_destroy(client);
+
+    log_info("RTSP Client stopped");
+
+    return 0;
+}
