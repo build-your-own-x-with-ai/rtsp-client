@@ -6,7 +6,7 @@ SRC_DIR = src
 BUILD_DIR = build
 TARGET = $(BUILD_DIR)/rtsp_client
 
-SOURCES = $(SRC_DIR)/main.c $(SRC_DIR)/rtsp_client.c $(SRC_DIR)/decoder.c $(SRC_DIR)/renderer.c $(SRC_DIR)/utils.c
+SOURCES = $(SRC_DIR)/main.c $(SRC_DIR)/rtsp_client.c $(SRC_DIR)/decoder.c $(SRC_DIR)/renderer.c $(SRC_DIR)/utils.c $(SRC_DIR)/packet_logger.c
 OBJECTS = $(SOURCES:$(SRC_DIR)/%.c=$(BUILD_DIR)/%.o)
 
 all: $(TARGET)

@@ -16,6 +16,7 @@ add_executable(rtsp_client
     src/decoder.c
     src/renderer.c
     src/utils.c
+    src/packet_logger.c
 )
 
 target_link_libraries(rtsp_client
