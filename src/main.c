@@ -11,20 +11,23 @@
 static void print_usage(const char* program_name) {
     printf("Usage: %s [OPTIONS] [RTSP_URL]\n", program_name);
     printf("\nOptions:\n");
-    printf("  --tcp         Use TCP transport (default: UDP)\n");
-    printf("  --verbose     Enable verbose logging\n");
-    printf("  --log FILE    Enable packet logging to FILE\n");
-    printf("  --help        Show this help message\n");
+    printf("  --tcp             Use TCP transport (default: UDP)\n");
+    printf("  --verbose         Enable verbose logging\n");
+    printf("  --log FILE        Enable packet logging to FILE\n");
+    printf("  --capture FILE    Save binary packet capture to FILE\n");
+    printf("  --help            Show this help message\n");
     printf("\nDefault URL: rtsp://192.168.1.254/xxx.mov\n");
     printf("\nControls:\n");
-    printf("  ESC or Q      Quit\n");
+    printf("  ESC or Q          Quit\n");
     printf("\nExample:\n");
-    printf("  %s --tcp --log packets.log rtsp://127.0.0.1:8554/stream\n", program_name);
+    printf("  %s --tcp --capture capture.bin rtsp://127.0.0.1:8554/stream\n", program_name);
+    printf("  %s --tcp --log packets.log --capture capture.bin rtsp://127.0.0.1:8554/stream\n", program_name);
 }
 
 int main(int argc, char* argv[]) {
     const char* rtsp_url = "rtsp://192.168.1.254/xxx.mov";
     const char* log_file = NULL;
+    const char* capture_file = NULL;
     int use_tcp = 0;
     int verbose = 0;
 
@@ -35,6 +38,8 @@ int main(int argc, char* argv[]) {
             verbose = 1;
         } else if (strcmp(argv[i], "--log") == 0 && i + 1 < argc) {
             log_file = argv[++i];
+        } else if (strcmp(argv[i], "--capture") == 0 && i + 1 < argc) {
+            capture_file = argv[++i];
         } else if (strcmp(argv[i], "--help") == 0) {
             print_usage(argv[0]);
             return 0;
@@ -50,6 +55,11 @@ int main(int argc, char* argv[]) {
     // 初始化数据包日志
     if (log_file) {
         packet_logger_init(log_file);
+    }
+
+    // 初始化二进制捕获
+    if (capture_file) {
+        packet_logger_init_capture(capture_file);
     }
 
     log_info("RTSP Client starting...");
@@ -119,8 +129,8 @@ int main(int argc, char* argv[]) {
             break;
         }
 
-        // 记录 RTP 数据包（如果启用了日志）
-        if (log_file && packet->data && packet->size > 0) {
+        // 记录 RTP 数据包（如果启用了日志或捕获）
+        if ((log_file || capture_file) && packet->data && packet->size > 0) {
             packet_logger_rtp_packet(packet->data, packet->size, packet->stream_index);
         }
 
@@ -151,7 +161,7 @@ int main(int argc, char* argv[]) {
     log_info("Cleaning up...");
 
     // 记录最终统计信息
-    if (log_file) {
+    if (log_file || capture_file) {
         packet_logger_stats(frame_count, 0, 0);
         packet_logger_close();
     }

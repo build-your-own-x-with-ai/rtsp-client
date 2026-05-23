@@ -4,8 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/time.h>
 
 static FILE* log_file = NULL;
+static FILE* capture_file = NULL;
 static int packet_count = 0;
 static int total_bytes = 0;
 
@@ -27,6 +29,23 @@ void packet_logger_init(const char* filename) {
         fflush(log_file);
 
         log_info("Packet logging enabled: %s", filename);
+    }
+}
+
+void packet_logger_init_capture(const char* filename) {
+    if (filename) {
+        capture_file = fopen(filename, "wb");
+        if (!capture_file) {
+            log_error("Failed to open capture file: %s", filename);
+            return;
+        }
+
+        // 写入文件头（魔数）
+        const char magic[8] = "RTSPCA\x01\x00";  // RTSP Capture v1.0
+        fwrite(magic, 1, 8, capture_file);
+        fflush(capture_file);
+
+        log_info("Binary capture enabled: %s", filename);
     }
 }
 
@@ -71,7 +90,28 @@ void packet_logger_rtsp_response(int status_code, const char* status_text,
 }
 
 void packet_logger_rtp_packet(const uint8_t* data, size_t size, int stream_index) {
-    if (!log_file || !data || size < 12) return;
+    if (!data || size < 12) return;
+
+    // 写入二进制捕获
+    if (capture_file) {
+        struct timeval tv;
+        gettimeofday(&tv, NULL);
+        uint64_t timestamp_us = tv.tv_sec * 1000000ULL + tv.tv_usec;
+        uint32_t packet_size = (uint32_t)size;
+        uint8_t packet_type = 1;  // RTP
+        uint8_t direction = 1;    // RX (接收)
+        uint16_t reserved = 0;
+
+        fwrite(&timestamp_us, sizeof(uint64_t), 1, capture_file);
+        fwrite(&packet_size, sizeof(uint32_t), 1, capture_file);
+        fwrite(&packet_type, sizeof(uint8_t), 1, capture_file);
+        fwrite(&direction, sizeof(uint8_t), 1, capture_file);
+        fwrite(&reserved, sizeof(uint16_t), 1, capture_file);
+        fwrite(data, 1, size, capture_file);
+        fflush(capture_file);
+    }
+
+    if (!log_file) return;
 
     packet_count++;
     total_bytes += size;
@@ -198,5 +238,11 @@ void packet_logger_close(void) {
 
         log_info("Packet logging closed. Total: %d packets, %d bytes",
                  packet_count, total_bytes);
+    }
+
+    if (capture_file) {
+        fclose(capture_file);
+        capture_file = NULL;
+        log_info("Binary capture closed");
     }
 }

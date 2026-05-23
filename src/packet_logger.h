@@ -7,6 +7,9 @@
 // 初始化数据包日志系统
 void packet_logger_init(const char* log_file);
 
+// 初始化二进制捕获
+void packet_logger_init_capture(const char* capture_file);
+
 // 记录 RTSP 请求/响应
 void packet_logger_rtsp_request(const char* method, const char* url, const char* headers);
 void packet_logger_rtsp_response(int status_code, const char* status_text, const char* headers, const char* body);
