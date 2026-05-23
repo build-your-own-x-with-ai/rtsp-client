@@ -4,17 +4,25 @@
 #include <string.h>
 
 RTSPClient* rtsp_client_create(const char* url) {
-    (void)url;
-
     RTSPClient* client = (RTSPClient*)malloc(sizeof(RTSPClient));
     if (!client) {
         log_error("Failed to allocate RTSPClient");
         return NULL;
     }
 
+    size_t url_len = strlen(url) + 1;
+    client->url = (char*)malloc(url_len);
+    if (!client->url) {
+        log_error("Failed to allocate URL string");
+        free(client);
+        return NULL;
+    }
+    memcpy(client->url, url, url_len);
+
     client->format_ctx = avformat_alloc_context();
     if (!client->format_ctx) {
         log_error("Failed to allocate AVFormatContext");
+        free(client->url);
         free(client);
         return NULL;
     }
@@ -35,10 +43,9 @@ int rtsp_client_connect(RTSPClient* client) {
     av_dict_set(&opts, "rtsp_transport", "tcp", 0);
     av_dict_set(&opts, "max_delay", "500000", 0);
 
-    const char* url = "rtsp://192.168.1.254/xxx.mov";
-    log_info("Connecting to RTSP stream: %s", url);
+    log_info("Connecting to RTSP stream: %s", client->url);
 
-    int ret = avformat_open_input(&client->format_ctx, url, NULL, &opts);
+    int ret = avformat_open_input(&client->format_ctx, client->url, NULL, &opts);
     av_dict_free(&opts);
 
     if (ret < 0) {
@@ -100,6 +107,10 @@ void rtsp_client_destroy(RTSPClient* client) {
 
     if (client->format_ctx) {
         avformat_close_input(&client->format_ctx);
+    }
+
+    if (client->url) {
+        free(client->url);
     }
 
     free(client);

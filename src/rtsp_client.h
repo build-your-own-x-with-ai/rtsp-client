@@ -7,6 +7,7 @@ typedef struct {
     AVFormatContext* format_ctx;
     int video_stream_index;
     AVStream* video_stream;
+    char* url;
 } RTSPClient;
 
 RTSPClient* rtsp_client_create(const char* url);
