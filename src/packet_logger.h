@@ -14,6 +14,9 @@ void packet_logger_init_capture(const char* capture_file);
 void packet_logger_rtsp_request(const char* method, const char* url, const char* headers);
 void packet_logger_rtsp_response(int status_code, const char* status_text, const char* headers, const char* body);
 
+// 捕获 RTSP 消息到二进制文件
+void packet_logger_capture_rtsp(const uint8_t* data, size_t size, int is_request);
+
 // 记录 RTP 数据包
 void packet_logger_rtp_packet(const uint8_t* data, size_t size, int stream_index);
 

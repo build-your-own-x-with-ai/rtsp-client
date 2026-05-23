@@ -7,6 +7,7 @@
 #include "renderer.h"
 #include "utils.h"
 #include "packet_logger.h"
+#include "rtsp_interceptor.h"
 
 static void print_usage(const char* program_name) {
     printf("Usage: %s [OPTIONS] [RTSP_URL]\n", program_name);
@@ -60,6 +61,8 @@ int main(int argc, char* argv[]) {
     // 初始化二进制捕获
     if (capture_file) {
         packet_logger_init_capture(capture_file);
+        // 启用 RTSP 拦截器来捕获 RTSP 协议消息
+        rtsp_interceptor_enable();
     }
 
     log_info("RTSP Client starting...");
@@ -159,6 +162,11 @@ int main(int argc, char* argv[]) {
 
     log_info("Total frames displayed: %d", frame_count);
     log_info("Cleaning up...");
+
+    // 禁用 RTSP 拦截器
+    if (capture_file) {
+        rtsp_interceptor_disable();
+    }
 
     // 记录最终统计信息
     if (log_file || capture_file) {

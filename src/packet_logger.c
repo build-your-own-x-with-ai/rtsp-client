@@ -72,6 +72,26 @@ void packet_logger_rtsp_request(const char* method, const char* url, const char*
     fflush(log_file);
 }
 
+void packet_logger_capture_rtsp(const uint8_t* data, size_t size, int is_request) {
+    if (!capture_file || !data || size == 0) return;
+
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    uint64_t timestamp_us = tv.tv_sec * 1000000ULL + tv.tv_usec;
+    uint32_t packet_size = (uint32_t)size;
+    uint8_t packet_type = 0;  // RTSP
+    uint8_t direction = is_request ? 0 : 1;  // 0=TX(发送), 1=RX(接收)
+    uint16_t reserved = 0;
+
+    fwrite(&timestamp_us, sizeof(uint64_t), 1, capture_file);
+    fwrite(&packet_size, sizeof(uint32_t), 1, capture_file);
+    fwrite(&packet_type, sizeof(uint8_t), 1, capture_file);
+    fwrite(&direction, sizeof(uint8_t), 1, capture_file);
+    fwrite(&reserved, sizeof(uint16_t), 1, capture_file);
+    fwrite(data, 1, size, capture_file);
+    fflush(capture_file);
+}
+
 void packet_logger_rtsp_response(int status_code, const char* status_text,
                                   const char* headers, const char* body) {
     if (!log_file) return;
